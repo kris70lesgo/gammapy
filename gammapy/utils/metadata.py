@@ -284,10 +284,11 @@ class TimeInfoMetaData(MetaData):
             return cls()
 
         kwargs["reference_time"] = time_ref
+        unit = header.get("TIMEUNIT") or "s"
         if "TSTART" in header:
-            kwargs["time_start"] = time_ref + header["TSTART"] * u.s
+            kwargs["time_start"] = time_ref + header["TSTART"] * u.Unit(unit)
         if "TSTOP" in header:
-            kwargs["time_stop"] = time_ref + header["TSTOP"] * u.s
+            kwargs["time_stop"] = time_ref + header["TSTOP"] * u.Unit(unit)
 
         return cls(**kwargs)
 

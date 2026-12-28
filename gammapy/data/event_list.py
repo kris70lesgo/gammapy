@@ -247,12 +247,16 @@ class EventList:
     @property
     def observation_time_start(self):
         """Observation start time as a `~astropy.time.Time` object."""
-        return self.time_ref + u.Quantity(self.table.meta["TSTART"], "second")
+        return self.time_ref + u.Quantity(
+            self.table.meta["TSTART"], self.table.meta.get("TIMEUNIT") or "s"
+        )
 
     @property
     def observation_time_stop(self):
         """Observation stop time as a `~astropy.time.Time` object."""
-        return self.time_ref + u.Quantity(self.table.meta["TSTOP"], "second")
+        return self.time_ref + u.Quantity(
+            self.table.meta["TSTOP"], self.table.meta.get("TIMEUNIT") or "s"
+        )
 
     @property
     def radec(self):

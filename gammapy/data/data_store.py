@@ -718,8 +718,9 @@ class DataStoreMaker:
         # Note: for some reason `header["OBS_ID"]` is sometimes `str`, maybe trailing whitespace
         # mandatory header info:
         info["OBS_ID"] = int(header["OBS_ID"])
-        info["TSTART"] = header["TSTART"] * u.s
-        info["TSTOP"] = header["TSTOP"] * u.s
+        time_unit = u.Unit(header.get("TIMEUNIT") or "s")
+        info["TSTART"] = header["TSTART"] * time_unit
+        info["TSTOP"] = header["TSTOP"] * time_unit
         info["ONTIME"] = header["ONTIME"] * u.s
         info["LIVETIME"] = header["LIVETIME"] * u.s
         info["DEADC"] = header["DEADC"]
@@ -773,7 +774,7 @@ class DataStoreMaker:
 
         # Mandatory fields defining the time data
         for name in tu.TIME_KEYWORDS:
-            info[name] = header.get(name, None)
+            info[name] = header.get(name, 0 if name == "TIMEZERO" else None)
 
         return info
 

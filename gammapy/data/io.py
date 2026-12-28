@@ -44,7 +44,8 @@ class EventListReader:
                 f"GADF event table does not contain required columns {missing_columns}"
             )
 
-        met = u.Quantity(table["TIME"].astype("float64"), "second")
+        unit = table["TIME"].unit or table.meta.get("TIMEUNIT") or "s"
+        met = u.Quantity(table["TIME"].astype("float64"), unit)
         time = time_ref_from_dict(table.meta) + met
 
         energy = table["ENERGY"].quantity
@@ -114,7 +115,8 @@ class EventListWriter:
         gadf_table.remove_column("TIME")
 
         reference_time = time_ref_from_dict(gadf_table.meta)
-        gadf_table["TIME"] = (event_list.time - reference_time).to("s")
+        unit = gadf_table.meta.get("TIMEUNIT") or "s"
+        gadf_table["TIME"] = (event_list.time - reference_time).to(unit)
 
         bin_table = fits.BinTableHDU(gadf_table, name="EVENTS")
 

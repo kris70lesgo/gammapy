@@ -12,7 +12,7 @@ __all__ = [
     "time_relative_to_ref",
 ]
 
-TIME_KEYWORDS = ["MJDREFI", "MJDREFF", "TIMEUNIT", "TIMESYS", "TIMEREF"]
+TIME_KEYWORDS = ["MJDREFI", "MJDREFF", "TIMEUNIT", "TIMESYS", "TIMEREF", "TIMEZERO"]
 
 # TODO: implement and document this properly.
 # see https://github.com/gammapy/gammapy/issues/284
@@ -84,7 +84,7 @@ def time_to_fits_header(time, epoch=None, unit=u.s):
 
 
 def time_ref_from_dict(meta, format="mjd", scale="tt"):
-    """Calculate the time reference from metadata.
+    """Calculate the time reference, including the FITS time offset.
 
     Parameters
     ----------
@@ -105,7 +105,12 @@ def time_ref_from_dict(meta, format="mjd", scale="tt"):
     # some files seem to have MJDREFF as string, not as float
     mjdrefi = float(meta["MJDREFI"])
     mjdreff = float(meta["MJDREFF"])
-    return Time(mjdrefi, mjdreff, format=format, scale=scale)
+    reference = Time(mjdrefi, mjdreff, format=format, scale=scale)
+    timezero = meta.get("TIMEZERO", 0)
+    if timezero:
+        unit = meta.get("TIMEUNIT") or "s"
+        reference += TimeDelta(float(timezero) * u.Unit(unit))
+    return reference
 
 
 def time_ref_to_dict(time=None, scale="tt"):
@@ -189,7 +194,7 @@ def extract_time_info(row):
     """
     time_row = {}
     for name in TIME_KEYWORDS:
-        time_row[name] = row[name]
+        time_row[name] = row.get(name, 0) if name == "TIMEZERO" else row[name]
     return time_row
 
 
@@ -212,6 +217,10 @@ def unique_time_info(rows):
     first_obs = rows[0]
     for row in rows[1:]:
         for name in TIME_KEYWORDS:
-            if first_obs[name] != row[name] or row[name] is None:
+            first_value = (
+                first_obs.get(name, 0) if name == "TIMEZERO" else first_obs[name]
+            )
+            value = row.get(name, 0) if name == "TIMEZERO" else row[name]
+            if first_value != value or value is None:
                 return False
     return True

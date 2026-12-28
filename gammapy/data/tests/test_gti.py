@@ -2,6 +2,7 @@
 import pytest
 from numpy.testing import assert_allclose
 import astropy.units as u
+from astropy.io import fits
 from astropy.table import QTable, Table
 from astropy.time import Time
 from gammapy.data import GTI
@@ -276,3 +277,17 @@ def test_gti_creation_metadata():
 
     hdu = gti.to_table_hdu(format="gadf")
     assert "MJDREFI" in hdu.header
+
+
+@pytest.mark.parametrize("unit, offset", [("s", 2.5), ("d", -2)])
+def test_gti_timezero(unit, offset):
+    meta = dict(
+        MJDREFI=51910, MJDREFF=0.5, TIMESYS="tt", TIMEUNIT=unit, TIMEZERO=offset
+    )
+    hdu = fits.BinTableHDU(Table({"START": [1.0], "STOP": [2.0]}, meta=meta))
+    gti = GTI.from_table_hdu(hdu)
+    reference = Time(51910, 0.5, format="mjd", scale="tt")
+    assert_time_allclose(gti.time_start, reference + (1 + offset) * u.Unit(unit))
+    assert_time_allclose(gti.time_stop, reference + (2 + offset) * u.Unit(unit))
+    reread = GTI.from_table_hdu(gti.to_table_hdu())
+    assert_time_allclose(reread.time_start, gti.time_start)

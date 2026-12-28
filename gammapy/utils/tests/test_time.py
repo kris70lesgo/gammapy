@@ -1,5 +1,6 @@
 # Licensed under a 3-clause BSD style license - see LICENSE.rst
 from numpy.testing import assert_allclose
+import pytest
 from astropy.time import Time, TimeDelta
 import astropy.units as u
 from gammapy.utils.time import (
@@ -43,6 +44,35 @@ def test_time_ref_from_dict():
     assert time.format == "mjd"
     assert time.scale == "tt"
     assert_allclose(time.mjd, mjd)
+
+
+@pytest.mark.parametrize(
+    ("offset", "unit", "seconds"),
+    [(0, "s", 0), (2.5, "s", 2.5), (-2, "d", -172800)],
+)
+def test_time_ref_from_dict_timezero(offset, unit, seconds):
+    base = dict(MJDREFI=51910, MJDREFF=0.00074287036841269583, TIMESYS="tt")
+    expected = time_ref_from_dict(base) + seconds * u.s
+    meta = dict(base, TIMEZERO=offset, TIMEUNIT=unit)
+    actual = time_ref_from_dict(meta)
+
+    assert abs((actual - expected).to_value("s")) < 1e-9
+    delta = time_relative_to_ref(expected + 4 * u.s, meta)
+    assert_allclose(delta.to_value("s"), 4, atol=1e-9)
+    assert abs((absolute_time(delta, meta) - (expected + 4 * u.s)).to_value("s")) < 1e-6
+
+
+def test_time_ref_from_dict_timezero_default_unit():
+    base = dict(MJDREFI=51910, MJDREFF=0)
+    assert (
+        abs(
+            (
+                time_ref_from_dict(dict(base, TIMEZERO=3)) - time_ref_from_dict(base)
+            ).to_value("s")
+            - 3
+        )
+        < 1e-9
+    )
 
 
 def test_time_ref_to_dict():
@@ -92,3 +122,12 @@ def test_check_time_info():
     ]
 
     assert unique_time_info(rows) is False
+
+
+def test_time_info_timezero():
+    base = dict(MJDREFI=51910, MJDREFF=0, TIMEUNIT="s", TIMESYS="tt", TIMEREF="LOCAL")
+    default = extract_time_info(base)
+    explicit = extract_time_info(dict(base, TIMEZERO=0))
+    shifted = extract_time_info(dict(base, TIMEZERO=2))
+    assert unique_time_info([default, explicit])
+    assert not unique_time_info([default, shifted])

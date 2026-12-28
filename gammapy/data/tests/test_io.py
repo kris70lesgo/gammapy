@@ -6,8 +6,60 @@ from astropy import units as u
 import pytest
 
 from gammapy.utils.scripts import make_path
+from gammapy.utils.metadata import TimeInfoMetaData
 from gammapy.utils.testing import requires_data
 from ..io import EventListReader, EventListWriter, ObservationTableReader
+
+
+@pytest.mark.parametrize("unit, offset", [("s", 2.5), ("d", -2)])
+def test_eventlist_timezero_roundtrip(unit, offset):
+    meta = dict(
+        MJDREFI=51910,
+        MJDREFF=0.5,
+        TIMESYS="tt",
+        TIMEUNIT=unit,
+        TIMEZERO=offset,
+        TSTART=1,
+        TSTOP=3,
+    )
+    table = Table(
+        {
+            "TIME": [1.0, 2.0],
+            "RA": [0, 1] * u.deg,
+            "DEC": [0, 1] * u.deg,
+            "ENERGY": [1, 2] * u.TeV,
+        },
+        meta=meta,
+    )
+    events = EventListReader.from_gadf_hdu(fits.BinTableHDU(table))
+    reference = Time(51910, 0.5, format="mjd", scale="tt")
+    expected = reference + (u.Quantity([1, 2], unit) + offset * u.Unit(unit))
+    assert ((events.time - expected).to_value("s") ** 2 < 1e-12).all()
+    assert abs((events.observation_time_start - expected[0]).to_value("s")) < 1e-6
+    assert (
+        abs(
+            (
+                events.observation_time_stop - (reference + (3 + offset) * u.Unit(unit))
+            ).to_value("s")
+        )
+        < 1e-6
+    )
+
+    written = events.to_table_hdu()
+    assert written.columns["TIME"].unit == unit
+    reread = EventListReader.from_gadf_hdu(written)
+    assert ((reread.time - expected).to_value("s") ** 2 < 1e-12).all()
+    assert abs((reread.observation_time_start - expected[0]).to_value("s")) < 1e-6
+
+
+def test_observation_timezero():
+    meta = dict(MJDREFI=51910, MJDREFF=0.5, TIMESYS="tt", TIMEUNIT="d", TIMEZERO=2)
+    table = Table({"OBS_ID": [1], "TSTART": [1], "TSTOP": [2]}, meta=meta)
+    observations = ObservationTableReader._from_gadf_table(table)
+    reference = Time(51910, 0.5, format="mjd", scale="tt")
+    assert abs((observations["TSTART"][0] - (reference + 3 * u.d)).to_value("s")) < 1e-6
+    info = TimeInfoMetaData.from_header(dict(meta, TSTART=1, TSTOP=2))
+    assert abs((info.time_stop - (reference + 4 * u.d)).to_value("s")) < 1e-6
 
 
 @requires_data()

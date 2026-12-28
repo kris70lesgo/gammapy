@@ -19,6 +19,37 @@ from gammapy.utils.scripts import make_path
 from gammapy.utils.testing import requires_data, assert_quantity_allclose
 
 
+def test_read_events_info_timezero(tmp_path):
+    header = fits.Header(
+        dict(
+            OBS_ID=1,
+            TSTART=1,
+            TSTOP=2,
+            ONTIME=1,
+            LIVETIME=1,
+            DEADC=1,
+            RA_PNT=0,
+            DEC_PNT=0,
+            MJDREFI=51910,
+            MJDREFF=0.5,
+            TIMESYS="tt",
+            TIMEUNIT="d",
+            TIMEZERO=2,
+        )
+    )
+    path = tmp_path / "events.fits"
+    fits.HDUList(
+        [
+            fits.PrimaryHDU(),
+            fits.BinTableHDU.from_columns([], header=header, name="EVENTS"),
+        ]
+    ).writeto(path)
+    info = DataStoreMaker.read_events_info(path)
+    assert info["TIMEZERO"] == 2
+    assert_quantity_allclose(info["TSTART"], 1 * u.d)
+    assert_quantity_allclose(info["TSTOP"], 2 * u.d)
+
+
 @pytest.fixture()
 def data_store():
     return DataStore.from_dir("$GAMMAPY_DATA/hess-dl3-dr1/")
